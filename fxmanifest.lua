@@ -2,7 +2,7 @@ fx_version 'cerulean'
 game 'gta5'
 
 description 'Qbox Mail app for NPWD'
-version '1.0.0'
+version '1.0.1'
 repository 'https://github.com/Qbox-project/npwd_qbx_mail'
 
 client_script 'client/client.lua'
