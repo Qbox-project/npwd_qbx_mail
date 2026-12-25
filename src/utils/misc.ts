@@ -54,6 +54,6 @@ export const dateString = (mailDate: number) => {
     ' ' +
     date.getHours() +
     ':' +
-    date.getMinutes()
+    ('0' + date.getMinutes()).slice(-2)
   );
 };
