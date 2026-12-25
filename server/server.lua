@@ -39,16 +39,19 @@ end
 
 local function insertMail(citizenid, playerSource, mailData)
     local mailId = generateMailId()
+    local stored
+    -- IGNORE shortens texts that don't fit their column, without it the insert fails
     if mailData.buttonJson then
-        MySQL.insert.await('INSERT INTO player_mails (`citizenid`, `sender`, `subject`, `message`, `mailid`, `read`, `button`) VALUES (?, ?, ?, ?, ?, ?, ?)', {
+        stored = MySQL.update.await('INSERT IGNORE INTO player_mails (`citizenid`, `sender`, `subject`, `message`, `mailid`, `read`, `button`) VALUES (?, ?, ?, ?, ?, ?, ?)', {
             citizenid, mailData.sender, mailData.subject, mailData.message, mailId, 0, mailData.buttonJson
         })
     else
-        MySQL.insert.await('INSERT INTO player_mails (`citizenid`, `sender`, `subject`, `message`, `mailid`, `read`) VALUES (?, ?, ?, ?, ?, ?)', {
+        stored = MySQL.update.await('INSERT IGNORE INTO player_mails (`citizenid`, `sender`, `subject`, `message`, `mailid`, `read`) VALUES (?, ?, ?, ?, ?, ?)', {
             citizenid, mailData.sender, mailData.subject, mailData.message, mailId, 0
         })
     end
 
+    if stored == 0 then error(('The mail for %s was not stored, check the player_mails table'):format(citizenid)) end
     if not playerSource then return end
     TriggerClientEvent('npwd:qbx_mail:newMail', playerSource, {
         sender = mailData.sender,
