@@ -4,28 +4,75 @@ on:
   push:
     tags:
       - "v*"
+  pull_request:
+    paths:
+      - "src/**"
+      - "*.html"
+      - "*.json"
+      - "*.ts"
+      - "*.tsx"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/release-action.yml"
+
+permissions:
+  contents: read
 
 jobs:
-    release-action:
-        name: "Create Release"
+    build:
+        name: "Build"
         runs-on: "ubuntu-latest"
         steps:
             - name: Checkout Repository
               uses: actions/checkout@v4
               with:
-                fetch-depth: 0
-                ref: ${{ github.event.repository.default_branch }}
+                persist-credentials: false
 
             - name: Install ZIP
               run: sudo apt install zip
 
+            - name: Set up pnpm
+              uses: pnpm/action-setup@v5
+              with:
+                version: 9.15.9
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v7
+              with:
+                node-version: "24.x"
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Build app
+              run: pnpm build
+
             - name: Bundle files
               run: |
-                rm -rf ./.github ./.vscode ./.git
-                shopt -s extglob
-                mkdir ./${{ github.event.repository.name }}
-                cp -r !(${{ github.event.repository.name }}) ${{ github.event.repository.name }}
-                zip -r ./${{ github.event.repository.name }}.zip ./${{ github.event.repository.name }}
+                test -s web/dist/index.html
+                test -s web/dist/remoteEntry.js
+                shopt -s nullglob
+                mkdir -p ./temp/${{ github.event.repository.name }}/web
+                cp -r README.md LICENSE* fxmanifest.lua client server locales ./temp/${{ github.event.repository.name }}
+                cp -r web/dist ./temp/${{ github.event.repository.name }}/web
+                cd ./temp && zip -r ../${{ github.event.repository.name }}.zip ./${{ github.event.repository.name }}
+
+            - name: Upload bundle
+              uses: actions/upload-artifact@v7
+              with:
+                name: ${{ github.event.repository.name }}
+                path: ${{ github.event.repository.name }}.zip
+                if-no-files-found: error
+
+    release-action:
+        name: "Create Release"
+        needs: build
+        if: github.event_name == 'push'
+        runs-on: "ubuntu-latest"
+        steps:
+            - name: Download bundle
+              uses: actions/download-artifact@v8
+              with:
+                name: ${{ github.event.repository.name }}
 
             - name: Get App Token
               uses: actions/create-github-app-token@v1
